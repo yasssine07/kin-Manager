@@ -1,4 +1,5 @@
-export const api=(process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api');
+const configuredApi=(process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000/api').replace(/\/+$/,'');
+export const api=/\/api$/i.test(configuredApi)?configuredApi:`${configuredApi}/api`;
 export async function request(path:string,options:RequestInit={}){
  const headers=new Headers(options.headers);if(!(typeof FormData!=='undefined'&&options.body instanceof FormData)&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
  const response=await fetch(`${api}${path}`,{...options,headers,cache:'no-store',credentials:'include'});
