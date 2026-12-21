@@ -12,7 +12,7 @@ This repository is linked to the Neon project `solitary-dust-77205260` on its `p
 - An S3-compatible private bucket stores encrypted documents, patient photos, progress media, and therapist photos. Render's filesystem is never used for production uploads.
 - GitHub Actions builds both applications and deploys Vercel on pushes to `main`. Render's GitHub integration deploys the API from the same branch after the GitHub check succeeds (configure the Render auto-deploy check accordingly).
 
-For reliable session cookies, assign custom domains under the same registrable domain, for example `app.example.com` and `api.example.com`. Set the API's `WEB_ORIGIN` to the exact frontend origin. These hosts are same-site, so the API can use `COOKIE_SAME_SITE=lax` and a host-only HttpOnly cookie. Avoid relying on `*.vercel.app` to `*.onrender.com` cookies: browsers may block those as third-party cookies. If different registrable domains are unavoidable, set `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true`, and verify browser third-party-cookie behavior before launch.
+For reliable session cookies, assign custom domains under the same registrable domain, for example `app.example.com` and `api.example.com`. Set the API's `WEB_ORIGIN` to the exact frontend origin. These hosts are same-site, so the API can use `COOKIE_SAME_SITE=lax` and a host-only HttpOnly cookie. The Render Blueprint defaults to `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true` for separate Vercel/Render domains. Some browsers block third-party cookies even with these attributes, so use same-site custom domains for reliable production sessions.
 
 ## Environment variables
 
@@ -32,7 +32,8 @@ Set secrets in Vercel/Render/provider secret stores, never in GitHub files or co
 | `S3_REGION`, `S3_ENDPOINT` | Render | Optional generic S3 settings; Neon values can use the `AWS_*` variables above |
 | `S3_FORCE_PATH_STYLE` | Render | `true` only if required by the S3-compatible provider; otherwise `false` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Render | Narrowly scoped credentials for this bucket, or omit both when the provider role supplies credentials |
-| `COOKIE_SAME_SITE` | Render | `lax` for same-site custom domains; `none` only with secure HTTPS and a cross-site deployment |
+| `COOKIE_SAME_SITE` | Render | `none` for separate Vercel/Render domains; `lax` for same-site custom domains |
+| `COOKIE_SECURE` | Render | `true` whenever `COOKIE_SAME_SITE=none` |
 | `TRUST_PROXY` | Render | `true` so Nest/Express honors Render's forwarded HTTPS/client IP headers |
 | `NODE_ENV` | Render | `production` |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | One-time seed only | Unique clinic administrator identity and a generated long password. Remove after seeding; no default account is created. |
