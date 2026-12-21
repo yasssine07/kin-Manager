@@ -1,0 +1,27 @@
+{
+  "name": "kinemanager",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,green \"npm run dev -w @kinemanager/api\" \"npm run dev -w @kinemanager/web\"",
+    "build": "npm run build -w @kinemanager/api && npm run build -w @kinemanager/web",
+    "lint": "npm run lint -w @kinemanager/api && npm run lint -w @kinemanager/web",
+    "test": "npm run test -w @kinemanager/api",
+    "db:generate": "npm run db:generate -w @kinemanager/database",
+    "db:migrate": "npm run db:migrate -w @kinemanager/database",
+    "db:deploy": "prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "db:seed": "npm run db:seed -w @kinemanager/database"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "deepmerge-ts": "^8.0.2",
+    "effect": "^3.22.6"
+  },
+  "overrides": {
+    "multer": "2.5.0"
+  }
+}

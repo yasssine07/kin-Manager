@@ -1,0 +1,1 @@
+{"name":"@kinemanager/database","version":"1.0.0","private":true,"scripts":{"db:generate":"prisma generate","db:migrate":"prisma migrate dev","db:seed":"tsx prisma/seed.ts"},"dependencies":{"@prisma/client":"^6.2.1","bcrypt":"^6.0.0"},"devDependencies":{"prisma":"^6.2.1","tsx":"^4.19.2","typescript":"^5.7.3"}}

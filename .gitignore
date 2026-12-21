@@ -1,0 +1,12 @@
+node_modules
+.next
+.vercel
+dist
+coverage
+*.tsbuildinfo
+uploads
+.env
+.env.*
+!.env.example
+apps/*/.next
+packages/database/generated

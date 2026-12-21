@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: kinemanager-api
+    runtime: node
+    plan: starter
+    buildCommand: npm ci --no-audit --no-fund && npm run db:generate && npm run build -w @kinemanager/api
+    preDeployCommand: npm run db:deploy
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/health/ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MEDIA_ENCRYPTION_KEY
+        sync: false
+      - key: COOKIE_SAME_SITE
+        value: lax
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "false"
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
