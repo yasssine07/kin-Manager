@@ -2,6 +2,8 @@
 
 This repository is an npm workspaces monorepo. The Next.js frontend is `apps/web`, the NestJS API is `apps/api`, and the Prisma schema and committed migrations are under `packages/database/prisma`. Deploy the frontend and API as separate services. Use a separate PostgreSQL database and private object-storage bucket for each clinic.
 
+This repository is linked to the Neon project `solitary-dust-77205260` on its `production` branch. Neon CLI keeps local credentials in the ignored root `.env`; do not copy them into `.env.example`. Run Prisma commands from the repository root so Prisma loads that root environment file. Neon supplies `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`; `DIRECT_URL` must match the unpooled URL for Prisma migrations.
+
 ## Production topology
 
 - Vercel serves `apps/web`.
@@ -20,12 +22,14 @@ Set secrets in Vercel/Render/provider secret stores, never in GitHub files or co
 | --- | --- | --- |
 | `NEXT_PUBLIC_API_URL` | Vercel | `https://api.example.com/api` (public API base URL; rebuilt into frontend) |
 | `WEB_ORIGIN` | Render | Exact Vercel/custom frontend origin, e.g. `https://app.example.com`, without a path or trailing slash |
-| `DATABASE_URL` | Render runtime | Managed PostgreSQL URL, preferably the provider's pooler URL for the API; include provider-required TLS options and modest `connection_limit` if supported |
-| `DIRECT_URL` | Render migration command | Direct PostgreSQL URL for Prisma migrations, not a transaction pooler URL |
+| `DATABASE_URL` | Render runtime | Neon pooled URL for the API; retain Neon TLS parameters |
+| `DIRECT_URL` | Render migration command | Neon unpooled URL for Prisma migrations. Locally, set it to Neon `DATABASE_URL_UNPOOLED` |
 | `JWT_SECRET` | Render | Random, unique secret of at least 32 characters; Render can generate one |
 | `MEDIA_ENCRYPTION_KEY` | Render | 64 hex characters from a cryptographically secure generator (`openssl rand -hex 32`); back it up separately because losing it makes stored media unreadable |
-| `S3_BUCKET`, `S3_REGION` | Render | Private bucket name and provider region |
-| `S3_ENDPOINT` | Render | Optional S3-compatible endpoint, such as an R2 endpoint; omit for AWS S3 |
+| `AWS_ENDPOINT_URL_S3`, `AWS_REGION` | Render | Neon Object Storage endpoint and region from the Neon CLI environment pull |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Render | Neon Object Storage credential from the Neon CLI environment pull; keep private |
+| `S3_BUCKET` | Render | Optional for Neon (the configured private bucket is `uploads`); set it for other S3-compatible providers |
+| `S3_REGION`, `S3_ENDPOINT` | Render | Optional generic S3 settings; Neon values can use the `AWS_*` variables above |
 | `S3_FORCE_PATH_STYLE` | Render | `true` only if required by the S3-compatible provider; otherwise `false` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Render | Narrowly scoped credentials for this bucket, or omit both when the provider role supplies credentials |
 | `COOKIE_SAME_SITE` | Render | `lax` for same-site custom domains; `none` only with secure HTTPS and a cross-site deployment |
@@ -57,9 +61,9 @@ Encrypt the dump before transferring it to a separate account/region. Never put 
 
 ## Private medical media
 
-Create a private, non-public S3 bucket with public access blocked, TLS required, least-privilege API access limited to that bucket/prefix, and versioning enabled. Configure provider-side encryption and lifecycle/retention controls to match clinic policy. The application encrypts each file with `MEDIA_ENCRYPTION_KEY` before upload and requests server-side AES-256 encryption as a second layer. Object keys are never sent to clients as URLs. Reads pass through Nest routes that check the authenticated session and patient/clinical/insurance permissions; responses are private and non-cacheable. Keep signed public URLs disabled.
+The linked Neon project declares a private `uploads` bucket in `neon.ts`. Neon Object Storage exposes an S3-compatible API; the API accepts Neon’s `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, and scoped access credentials, and uses path-style requests. The application encrypts each file with `MEDIA_ENCRYPTION_KEY` before upload. Object keys are never sent to clients as URLs. Reads pass through Nest routes that check the authenticated session and patient/clinical/insurance permissions; responses are private and non-cacheable. Keep signed public URLs disabled.
 
-Production startup refuses to run without `S3_BUCKET` and `S3_REGION`; it never falls back to Render disk. Local development can use `apps/api/uploads`. Existing local upload folders are not migrated by deployment: before launch, move any authorized existing files to the bucket using a separately reviewed, encrypted transfer and update their corresponding database keys safely. Do not use the deployment build or migration as a patient-file transfer tool.
+Production startup refuses to run without a configured object-storage bucket and region; for Neon these come from the endpoint settings and the bucket defaults to `uploads`. It never falls back to Render disk. Local development can use `apps/api/uploads`. Existing local upload folders are not migrated by deployment: before launch, move any authorized existing files to the bucket using a separately reviewed, encrypted transfer and update their corresponding database keys safely. Do not use the deployment build or migration as a patient-file transfer tool.
 
 ## Deploy in order
 

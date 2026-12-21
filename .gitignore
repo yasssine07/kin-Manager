@@ -10,3 +10,4 @@ uploads
 !.env.example
 apps/*/.next
 packages/database/generated
+.neon
