@@ -12,7 +12,7 @@ This repository is linked to the Neon project `solitary-dust-77205260` on its `p
 - An S3-compatible private bucket stores encrypted documents, patient photos, progress media, and therapist photos. Render's filesystem is never used for production uploads.
 - GitHub Actions builds both applications and deploys Vercel on pushes to `main`. Render's GitHub integration deploys the API from the same branch after the GitHub check succeeds (configure the Render auto-deploy check accordingly).
 
-For reliable session cookies, assign custom domains under the same registrable domain, for example `app.example.com` and `api.example.com`. Set the API's `WEB_ORIGIN` to the exact frontend origin. These hosts are same-site, so the API can use `COOKIE_SAME_SITE=lax` and a host-only HttpOnly cookie. The Render Blueprint defaults to `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true` for separate Vercel/Render domains. Some browsers block third-party cookies even with these attributes, so use same-site custom domains for reliable production sessions.
+Production browser API calls use a same-origin Vercel rewrite to Render, keeping the session cookie first-party. Set the API's `WEB_ORIGIN` to the exact frontend origin. The Render Blueprint uses `COOKIE_SAME_SITE=none` and `COOKIE_SECURE=true`; custom domains under the same registrable domain are also supported.
 
 ## Environment variables
 
@@ -20,7 +20,8 @@ Set secrets in Vercel/Render/provider secret stores, never in GitHub files or co
 
 | Variable | Where | Production value |
 | --- | --- | --- |
-| `NEXT_PUBLIC_API_URL` | Vercel | `https://api.example.com/api` (public API base URL; rebuilt into frontend) |
+| `NEXT_PUBLIC_API_URL` | Local development | Direct API base URL, normally `http://localhost:4000/api`; production frontend requests use same-origin `/api` |
+| `API_REWRITE_ORIGIN` | Vercel | Render API origin without `/api`, e.g. `https://kin-manager-api.onrender.com` |
 | `WEB_ORIGIN` | Render | Exact Vercel/custom frontend origin, e.g. `https://app.example.com`, without a path or trailing slash |
 | `DATABASE_URL` | Render runtime | Neon pooled URL for the API; retain Neon TLS parameters |
 | `DIRECT_URL` | Render migration command | Neon unpooled URL for Prisma migrations. Locally, set it to Neon `DATABASE_URL_UNPOOLED` |
@@ -73,8 +74,8 @@ Production startup refuses to run without a configured object-storage bucket and
 3. **Object storage:** create the private, versioned bucket, access policy, and credentials/role. Generate and securely escrow `MEDIA_ENCRYPTION_KEY`.
 4. **Render API:** create a Blueprint service from `render.yaml`. Set `DATABASE_URL`, `DIRECT_URL`, `WEB_ORIGIN`, the media key, and bucket settings in Render. Add a custom API domain and TLS. Leave the health path as `/api/health/ready`. The live probe is `/api/health/live`; ready returns success only when PostgreSQL responds. Render's pre-deploy migration runs before each deploy.
 5. **Initialize the administrator:** after the first successful migration, set `BOOTSTRAP_ADMIN_EMAIL` and a unique generated `BOOTSTRAP_ADMIN_PASSWORD` in Render temporarily and run `npm run db:seed` from a Render shell/one-off job. Verify login, then remove both variables and store credentials in the clinic's approved password manager. Never use sample credentials.
-6. **Vercel:** import the GitHub repository, set Root Directory to `apps/web`, enable access to files outside the root directory for the workspace build, and use the included `apps/web/vercel.json`. Add `NEXT_PUBLIC_API_URL` for the Render custom API domain, configure a custom frontend domain, and deploy. This value is public by design and must contain no secret.
-7. **Connect and verify:** set Render `WEB_ORIGIN` to the exact Vercel/custom origin and `COOKIE_SAME_SITE=lax` for the shared custom domain. Redeploy Render. Check `/api/health/live`, `/api/health/ready`, login/logout, and an upload/download with synthetic files and a non-production test account. Confirm an object appears in the private bucket and no file is written to the Render service filesystem.
+6. **Vercel:** import the GitHub repository, set Root Directory to `apps/web`, enable access to files outside the root directory for the workspace build, and use the included `apps/web/vercel.json`. Set `API_REWRITE_ORIGIN` to the Render API origin, configure the frontend domain, and deploy. The production browser calls `/api/*` on Vercel, which rewrites server-side to Render.
+7. **Connect and verify:** set Render `WEB_ORIGIN` to the exact Vercel/custom origin and keep `COOKIE_SECURE=true`. The browser uses Vercel's same-origin `/api` route. Redeploy Render. Check `/api/health/live`, `/api/health/ready`, login/logout, and an upload/download with synthetic files and a non-production test account. Confirm an object appears in the private bucket and no file is written to the Render service filesystem.
 8. **Release workflow:** merge only after GitHub build succeeds. Vercel is deployed by the workflow; configure Render auto-deploy to wait for the required GitHub check. Check both provider deployment logs and health after each release. Never seed or migrate against patient data in a test environment.
 
 ## Local production build checks
