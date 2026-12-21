@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { config as loadEnvironment } from 'dotenv';
 import * as path from 'path';
 import { JwtModule } from '@nestjs/jwt';
-import { AppController } from './app.controller';
+import { AppController, StatusController } from './app.controller';
 import { AuthController, JwtGuard, PermissionGuard } from './auth';
 import { PrismaService } from './prisma.service';
 import { HealthController } from './health.controller';
@@ -15,5 +15,5 @@ if(process.env.NODE_ENV==='production'&&(!process.env.JWT_SECRET||process.env.JW
 if(process.env.NODE_ENV==='production')assertMediaEncryptionKey();
 if(process.env.NODE_ENV==='production')MediaStorageService.assertProductionConfiguration();
 
-@Module({imports:[JwtModule.register({secret:jwtSecret,signOptions:{expiresIn:(process.env.JWT_EXPIRES_IN||'8h') as any}})],controllers:[AuthController,AppController,HealthController],providers:[PrismaService,MediaStorageService,JwtGuard,PermissionGuard]})
+@Module({imports:[JwtModule.register({secret:jwtSecret,signOptions:{expiresIn:(process.env.JWT_EXPIRES_IN||'8h') as any}})],controllers:[AuthController,AppController,StatusController,HealthController],providers:[PrismaService,MediaStorageService,JwtGuard,PermissionGuard]})
 export class AppModule {}

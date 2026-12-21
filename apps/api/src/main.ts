@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import 'dotenv/config';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
@@ -20,7 +20,7 @@ async function bootstrap() {
     if(process.env.NODE_ENV==='production'&&_request.secure)response.setHeader('Strict-Transport-Security','max-age=63072000; includeSubDomains');
     next();
   });
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api',{exclude:[{path:'/',method:RequestMethod.GET}]});
   app.enableCors({origin:process.env.WEB_ORIGIN||'http://localhost:3000',credentials:true});
   app.useGlobalPipes(new RequestBodyObjectPipe(),new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));
   if(process.env.NODE_ENV!=='production'){

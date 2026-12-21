@@ -19,6 +19,18 @@ import { decryptMedia, encryptMedia } from './media-encryption';
 import { MediaStorageService } from './media-storage.service';
 
 @Controller()
+export class StatusController {
+  @Get()
+  getStatus() {
+    return {
+      status: 'OK',
+      message: 'KineManager API is running',
+      timestamp: new Date().toISOString(),
+    };
+  }
+}
+
+@Controller()
 @UseGuards(JwtGuard, PermissionGuard)
 export class AppController {
   constructor(private db: PrismaService, private media: MediaStorageService = new MediaStorageService()) {}
