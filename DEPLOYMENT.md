@@ -49,6 +49,8 @@ Generate independent values for every clinic. Do not use real patient data for b
 4. Before a release, create/verify a restorable backup and review each new migration for locking, data-loss, and compatibility risks. This repository contains no automatic destructive migration step; operators must still inspect any future migration SQL.
 5. Apply schema changes locally with `npm run db:migrate`, commit both schema and migration, then let Render run `prisma migrate deploy` during pre-deploy. Keep application changes compatible with the currently deployed schema during rolling deploys.
 
+Financial values use TND with three decimal places. The committed precision migration widens existing PostgreSQL numeric columns; it does not apply an exchange rate or change any stored amount. Deploy that migration before enabling the updated financial forms. User profile photos use the existing encrypted private object-storage service; the profile migration adds only nullable storage metadata to `User`.
+
 ## Backups and restore drill
 
 Enable managed-provider automated backups and point-in-time recovery, and set a retention period that meets clinic requirements. Back up the object bucket too: database backups alone do not contain media. Preserve the `MEDIA_ENCRYPTION_KEY` in a separate encrypted secrets vault and test recovery access to it.

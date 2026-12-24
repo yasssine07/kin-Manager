@@ -1,13 +1,14 @@
 import { dateRange, pageResponse, paginationWindow, positiveAmount, optionalDate, RequestBodyObjectPipe } from './validation';
 
 describe('request validation helpers', () => {
-  it('accepts positive monetary values with at most two decimals', () => {
+  it('accepts positive TND amounts with at most three decimals', () => {
     expect(positiveAmount('125.50')).toBe(125.5);
+    expect(positiveAmount('1.234')).toBe(1.234);
     expect(() => positiveAmount(0)).toThrow();
     expect(() => positiveAmount(-1)).toThrow();
     expect(() => positiveAmount('NaN')).toThrow();
-    expect(() => positiveAmount(1.234)).toThrow();
-    expect(() => positiveAmount(10_000_000_000)).toThrow();
+    expect(() => positiveAmount(1.2345)).toThrow();
+    expect(() => positiveAmount(1_000_000_000_000)).toThrow();
   });
 
   it('accepts omitted dates and rejects invalid dates', () => {

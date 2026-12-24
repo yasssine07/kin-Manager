@@ -10,4 +10,4 @@ export async function request(path:string,options:RequestInit={}){
  return response.status===204?null:response.json();
 }
 export async function upload(path:string,file:File){const data=new FormData();data.append('file',file);return request(path,{method:'POST',body:data})}
-export const money=(value:any)=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value||0));
+export const money=(value:any)=>new Intl.NumberFormat('fr-TN',{style:'currency',currency:'TND',minimumFractionDigits:3,maximumFractionDigits:3}).format(Number(value||0));

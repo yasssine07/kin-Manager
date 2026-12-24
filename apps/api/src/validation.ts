@@ -9,8 +9,8 @@ export class RequestBodyObjectPipe implements PipeTransform {
 
 export function positiveAmount(value:unknown,label='Amount'):number{
   const amount=typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):Number.NaN;
-  if(!Number.isFinite(amount)||amount<=0||amount>9_999_999_999.99||Math.abs(amount*100-Math.round(amount*100))>1e-7){
-    throw new BadRequestException(`${label} must be positive and have at most two decimal places`);
+  if(!Number.isFinite(amount)||amount<=0||amount>999_999_999_999.999||Math.abs(amount*1000-Math.round(amount*1000))>1e-7){
+    throw new BadRequestException(`${label} must be positive and have at most three decimal places`);
   }
   return amount;
 }
