@@ -17,6 +17,10 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
+enum AttendanceStatus {
+  PRESENT
+}
+
 enum PaymentMethod {
   CASH
   BANK_TRANSFER
@@ -95,6 +99,8 @@ model User {
   therapist    Therapist?
   registeredPatients Patient[] @relation("PatientReceptionist")
   auditLogs    AuditLog[]
+  attendances  Attendance[] @relation("AttendanceCreatedBy")
+  attendanceAssignments AttendanceAssignment[]
   sessions     AuthSession[]
   permissions  UserPermission[]
   createdAt    DateTime         @default(now())
@@ -160,10 +166,12 @@ model Patient {
   registrationConsent Boolean           @default(false)
   administrativeNotes String?           @db.Text
   notes              String?            @db.Text
+  insuranceCoveragePercent Decimal?      @db.Decimal(5, 2)
   photoStorageKey    String?
   photoMimeType      String?
   active             Boolean            @default(true)
   appointments       Appointment[]
+  attendances        Attendance[]
   treatmentPlans     TreatmentPlan[]
   assessments        PhysiotherapyAssessment[]
   progressEntries    PatientProgress[]
@@ -196,6 +204,9 @@ model Therapist {
   active         Boolean             @default(true)
   archivedAt     DateTime?
   appointments   Appointment[]
+  attendances    Attendance[] @relation("AttendanceTherapist")
+  attendanceAssignmentsFrom AttendanceAssignment[] @relation("AttendanceAssignmentFrom")
+  attendanceAssignmentsTo AttendanceAssignment[] @relation("AttendanceAssignmentTo")
   treatmentPlans TreatmentPlan[]
   assignedPatients Patient[]         @relation("PatientTherapist")
   assessments   PhysiotherapyAssessment[]
@@ -275,12 +286,46 @@ model Appointment {
   reason      String?
   notes       String?           @db.Text
   session     TreatmentSession?
+  attendance  Attendance?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   @@index([startAt, status])
   @@index([therapistId, startAt, endAt])
   @@index([patientId, startAt])
+}
+
+model Attendance {
+  id            String            @id @default(cuid())
+  patientId     String
+  appointmentId String?           @unique
+  therapistId   String?
+  createdById   String?
+  patient       Patient           @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  appointment   Appointment?      @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  therapist     Therapist?        @relation("AttendanceTherapist", fields: [therapistId], references: [id], onDelete: SetNull)
+  createdBy     User?             @relation("AttendanceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  status        AttendanceStatus  @default(PRESENT)
+  arrivedAt     DateTime          @default(now()) @db.Timestamptz(3)
+  assignments   AttendanceAssignment[]
+
+  @@index([patientId, arrivedAt])
+  @@index([therapistId, arrivedAt])
+}
+
+model AttendanceAssignment {
+  id              String      @id @default(cuid())
+  attendanceId    String
+  fromTherapistId String?
+  toTherapistId   String?
+  changedById     String?
+  attendance      Attendance  @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  fromTherapist   Therapist?  @relation("AttendanceAssignmentFrom", fields: [fromTherapistId], references: [id], onDelete: SetNull)
+  toTherapist     Therapist?  @relation("AttendanceAssignmentTo", fields: [toTherapistId], references: [id], onDelete: SetNull)
+  changedBy       User?       @relation(fields: [changedById], references: [id], onDelete: SetNull)
+  changedAt       DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@index([attendanceId, changedAt])
 }
 
 model TreatmentPlan {
@@ -344,6 +389,9 @@ model Invoice {
   patient   Patient   @relation(fields: [patientId], references: [id])
   payments  Payment[]
   total     Decimal   @db.Decimal(15, 3)
+  coveragePercent Decimal @default(0) @db.Decimal(5, 2)
+  insuranceShare Decimal @default(0) @db.Decimal(15, 3)
+  patientShare Decimal @default(0) @db.Decimal(15, 3)
   issuedAt  DateTime  @default(now())
   dueAt     DateTime?
   createdAt DateTime  @default(now())

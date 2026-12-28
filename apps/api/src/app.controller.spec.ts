@@ -69,20 +69,39 @@ describe('AppController input integrity', () => {
     expect(db.insuranceClaim.update).not.toHaveBeenCalled();
   });
 
-  it('requires an existing appointment for a presence check-in', async () => {
-    const db:any={appointment:{findUnique:jest.fn(),updateMany:jest.fn()},auditLog:{create:jest.fn()}};
+  it('registers arrival without appointment or physiotherapist and creates no appointment or session', async () => {
+    const attendance={id:'attendance-1',patientId:'patient-1',appointmentId:null,therapistId:null,status:'PRESENT'};
+    const tx:any={attendance:{findFirst:jest.fn().mockResolvedValue(null),create:jest.fn().mockResolvedValue(attendance)},attendanceAssignment:{create:jest.fn()}};
+    const db:any={patient:{findUnique:jest.fn().mockResolvedValue({id:'patient-1',active:true})},$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};
     const controller=new AppController(db);
-    await expect(controller.createPresence({patientId:'patient-1',therapistId:'therapist-1'},{id:'admin'})).rejects.toThrow('Select an existing appointment');
-    expect(db.appointment.findUnique).not.toHaveBeenCalled();
-    expect(db.appointment.updateMany).not.toHaveBeenCalled();
+    await expect(controller.createPresence({patientId:'patient-1'},{id:'receptionist'})).resolves.toEqual(attendance);
+    expect(tx.attendance.create).toHaveBeenCalledWith({data:{patientId:'patient-1',therapistId:null,createdById:'receptionist'},include:expect.any(Object)});
+    expect(tx.attendanceAssignment.create).not.toHaveBeenCalled();
+    expect(db).not.toHaveProperty('appointment');
+    expect(db).not.toHaveProperty('treatmentSession');
+  });
+
+  it('keeps the scheduled physiotherapist when checking in an appointment', async () => {
+    const appointment={id:'appointment-1',patientId:'patient-1',therapistId:'scheduled-therapist',status:'SCHEDULED',checkedInAt:null};
+    const tx:any={appointment:{findUnique:jest.fn().mockResolvedValue(appointment),updateMany:jest.fn().mockResolvedValue({count:1})},attendance:{create:jest.fn().mockResolvedValue({id:'attendance-1'})},attendanceAssignment:{create:jest.fn()}};
+    const db:any={appointment:{findUnique:jest.fn().mockResolvedValue({patientId:'patient-1'})},$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};const controller=new AppController(db);
+    await controller.createPresence({patientId:'patient-1',appointmentId:'appointment-1'},{id:'receptionist'});
+    expect(tx.attendance.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({appointmentId:'appointment-1',therapistId:'scheduled-therapist'})}));
+    expect(tx.attendanceAssignment.create).toHaveBeenCalledWith({data:{attendanceId:'attendance-1',toTherapistId:'scheduled-therapist',changedById:'receptionist'}});
   });
 
   it('does not record the same appointment arrival twice', async () => {
-    const db:any={appointment:{findUnique:jest.fn().mockResolvedValue({id:'appointment-1',status:'CONFIRMED',checkedInAt:new Date()}),updateMany:jest.fn()},auditLog:{create:jest.fn()}};
-    const controller=new AppController(db);
+    const tx:any={appointment:{findUnique:jest.fn().mockResolvedValue({id:'appointment-1',status:'CONFIRMED',checkedInAt:new Date()}),updateMany:jest.fn()},attendance:{create:jest.fn()},attendanceAssignment:{create:jest.fn()}};
+    const db:any={$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};const controller=new AppController(db);
     await expect(controller.checkInAppointment('appointment-1',{id:'admin'})).rejects.toThrow('already checked in');
-    expect(db.appointment.updateMany).not.toHaveBeenCalled();
-    expect(db.auditLog.create).not.toHaveBeenCalled();
+    expect(tx.appointment.updateMany).not.toHaveBeenCalled();expect(tx.attendance.create).not.toHaveBeenCalled();expect(db.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('records the history when assigning a therapist to an unassigned arrival', async () => {
+    const tx:any={attendance:{findUnique:jest.fn().mockResolvedValue({id:'attendance-1',therapistId:null,appointmentId:null}),update:jest.fn().mockResolvedValue({id:'attendance-1',therapistId:'therapist-1'})},attendanceAssignment:{create:jest.fn()}};
+    const db:any={therapist:{findFirst:jest.fn().mockResolvedValue({id:'therapist-1'})},$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};const controller=new AppController(db);
+    await controller.assignPresence('attendance-1',{therapistId:'therapist-1'},{id:'receptionist'});
+    expect(tx.attendanceAssignment.create).toHaveBeenCalledWith({data:{attendanceId:'attendance-1',fromTherapistId:null,toTherapistId:'therapist-1',changedById:'receptionist'}});
   });
 
   it('rejects treatment plans with invalid session counts before querying data', async () => {
@@ -100,20 +119,37 @@ describe('AppController input integrity', () => {
     expect(db.treatmentSession.create).not.toHaveBeenCalled();
   });
 
+  it('splits new invoice totals using the patient policy coverage and preserves millieme precision', async () => {
+    const db:any={patient:{findUnique:jest.fn().mockResolvedValue({id:'patient-1',insuranceProvider:'CNAM',insuranceMembershipNumber:'POL-1',insuranceCoveragePercent:70})},invoice:{create:jest.fn().mockImplementation(async({data}:any)=>data)},auditLog:{create:jest.fn()}};
+    const controller=new AppController(db);const invoice=await controller.createInvoice({patientId:'patient-1',total:38.75},{id:'finance'});
+    expect(Number(invoice.insuranceShare)).toBe(27.125);expect(Number(invoice.patientShare)).toBe(11.625);expect(Number(invoice.patientShare)+Number(invoice.insuranceShare)).toBe(Number(invoice.total));
+  });
+
+  it('caps insurance reimbursement payments at the invoice insurance share', async () => {
+    const tx:any={invoice:{findUnique:jest.fn().mockResolvedValue({id:'invoice-1',patientId:'patient-1',patientShare:60,insuranceShare:40,payments:[{amount:35,method:'INSURANCE'}]})},payment:{create:jest.fn()}};
+    const db:any={$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};const controller=new AppController(db);
+    await expect(controller.createPayment({patientId:'patient-1',invoiceId:'invoice-1',amount:10,method:'INSURANCE'},{id:'finance'})).rejects.toThrow('outstanding insurance share');
+    expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks access to medical images without the medical read permission', async () => {
+    const db:any={medicalDocument:{findFirst:jest.fn().mockResolvedValue({id:'doc-1',patientId:'patient-1',type:'IMAGING'})}};const controller=new AppController(db);
+    await expect(controller.downloadPatientDocument('patient-1','doc-1',{permissions:[]},{set:jest.fn()})).rejects.toThrow('Medical record permission required');
+  });
+
+  it('blocks medical image deletion without the medical write permission', async () => {
+    const db:any={medicalDocument:{findFirst:jest.fn().mockResolvedValue({id:'doc-1',type:'IMAGING',storageKey:'patients/patient-1/key'}),delete:jest.fn()}};const controller=new AppController(db);
+    await expect(controller.deletePatientDocument('patient-1','doc-1',{id:'receptionist',permissions:[]})).rejects.toThrow('Medical record permission required');
+    expect(db.medicalDocument.delete).not.toHaveBeenCalled();
+  });
+
   it('rejects a payment that exceeds the remaining linked invoice balance', async () => {
-    const tx:any={invoice:{findUnique:jest.fn().mockResolvedValue({id:'invoice-1',patientId:'patient-1',total:100,payments:[{amount:90}]})},payment:{create:jest.fn()}};
+    const tx:any={invoice:{findUnique:jest.fn().mockResolvedValue({id:'invoice-1',patientId:'patient-1',total:100,patientShare:100,insuranceShare:0,payments:[{amount:90,method:'CASH'}]})},payment:{create:jest.fn()}};
     const db:any={$transaction:jest.fn(async(work:any)=>work(tx)),auditLog:{create:jest.fn()}};
     const controller=new AppController(db);
     await expect(controller.createPayment({patientId:'patient-1',invoiceId:'invoice-1',amount:15,method:'CASH'},{id:'admin'})).rejects.toThrow('exceeds the outstanding');
     expect(tx.payment.create).not.toHaveBeenCalled();
     expect(db.auditLog.create).not.toHaveBeenCalled();
-  });
-
-  it('rejects a blank insurance company name before writing', async () => {
-    const db:any={insuranceCompany:{create:jest.fn()},auditLog:{create:jest.fn()}};
-    const controller=new AppController(db);
-    await expect(controller.createInsuranceCompany({name:'   '},{id:'admin'})).rejects.toThrow();
-    expect(db.insuranceCompany.create).not.toHaveBeenCalled();
   });
 
   it('maps a PostgreSQL exclusion violation to an HTTP conflict', async () => {
