@@ -4,6 +4,10 @@ This repository is an npm workspaces monorepo. The Next.js frontend is `apps/web
 
 This repository is linked to the Neon project `solitary-dust-77205260` on its `production` branch. Neon CLI keeps local credentials in the ignored root `.env`; do not copy them into `.env.example`. Run Prisma commands from the repository root so Prisma loads that root environment file. Neon supplies `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`; `DIRECT_URL` must match the unpooled URL for Prisma migrations.
 
+## Free demo mode
+
+The Render Blueprint uses the Free web-service plan to support zero-cost demos. Render Free services sleep after 15 minutes without traffic, can take about a minute to wake, have no SSH shell or persistent disk, and are not intended for production. Neon Free has monthly compute, storage, and egress quotas. Use synthetic data only in this mode; do not store real patient records or medical images. For a clinic deployment, choose hosting and storage plans that meet the clinic's privacy, availability, backup, and compliance requirements.
+
 ## Production topology
 
 - Vercel serves `apps/web`.

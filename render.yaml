@@ -2,7 +2,7 @@ services:
   - type: web
     name: kinemanager-api
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci --no-audit --no-fund && npm run db:generate && npm run build -w @kinemanager/api
     preDeployCommand: npm run db:deploy
     startCommand: npx prisma migrate deploy --schema packages/database/prisma/schema.prisma && node apps/api/dist/main.js
